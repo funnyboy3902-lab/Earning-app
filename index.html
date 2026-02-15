@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Panel - Earning App</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<style>
+body{font-family:Arial;text-align:center;background:linear-gradient(135deg,#4e73df,#1cc88a);margin:0;padding:20px;}
+.box{background:white;padding:20px;border-radius:15px;max-width:400px;margin:auto;}
+button{padding:10px 15px;margin:8px;border:none;border-radius:8px;background:#4e73df;color:white;}
+input{padding:8px;margin:5px;width:90%;}
+hr{margin:15px 0;}
+</style>
+</head>
+<body>
+
+<div class="box">
+<h2>💰 User Panel</h2>
+<p>User ID: <span id="uid"></span></p>
+<p>Balance: ₹ <span id="balance">0</span></p>
+
+<button onclick="spin()">🎡 Spin</button>
+<button onclick="dailyBonus()">🎁 Daily Bonus</button>
+
+<hr>
+<h3>👥 Referral System</h3>
+<p>Your Referral Code:</p>
+<p><b id="refCode"></b></p>
+
+<input type="text" id="refInput" placeholder="Enter Referral Code">
+<button onclick="applyReferral()">Apply Referral</button>
+
+<hr>
+<h3>Withdraw (Min ₹100)</h3>
+<input type="text" id="upi" placeholder="Enter UPI ID">
+<button onclick="withdraw()">Request Withdraw</button>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBf_uZ15yvWKF9XJD_ducoSzbqe5RrWM4M",
+  authDomain: "kbc-1-25bba.firebaseapp.com",
+  projectId: "kbc-1-25bba",
+  storageBucket: "kbc-1-25bba.firebasestorage.app",
+  messagingSenderId: "667432120684",
+  appId: "1:667432120684:web:91b777afa38ce1de694349"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+let userId, balance=0, lastBonus="", referralCode="", referredBy="";
+
+auth.signInAnonymously().then(()=>{
+  userId = auth.currentUser.uid;
+  document.getElementById("uid").innerText = userId;
+  loadUser();
+});
+
+function generateReferral(uid){
+  return uid.substring(0,6).toUpperCase();
+}
+
+function loadUser(){
+  db.collection("users").doc(userId).get().then(doc=>{
+    if(doc.exists){
+      balance = doc.data().balance || 0;
+      lastBonus = doc.data().lastBonus || "";
+      referralCode = doc.data().referralCode;
+      referredBy = doc.data().referredBy || "";
+    }else{
+      referralCode = generateReferral(userId);
+      db.collection("users").doc(userId).set({
+        balance:0,
+        lastBonus:"",
+        referralCode:referralCode,
+        referredBy:""
+      });
+    }
+
+    document.getElementById("refCode").innerText = referralCode;
+    updateUI();
+  });
+}
+
+function updateUI(){
+  document.getElementById("balance").innerText = balance;
+}
+
+function updateBalance(amount){
+  balance += amount;
+  db.collection("users").doc(userId).update({balance:balance});
+  updateUI();
+}
+
+function spin(){
+  let reward = Math.floor(Math.random()*10)+1;
+  updateBalance(reward);
+  alert("You won ₹"+reward);
+}
+
+function dailyBonus(){
+  let today = new Date().toDateString();
+  if(lastBonus === today){
+    alert("Already Claimed Today");
+    return;
+  }
+  lastBonus = today;
+  db.collection("users").doc(userId).update({lastBonus:today});
+  updateBalance(20);
+  alert("₹20 Added");
+}
+
+function applyReferral(){
+  let code = document.getElementById("refInput").value.toUpperCase();
+
+  if(referredBy){
+    alert("Referral Already Used!");
+    return;
+  }
+
+  if(code === referralCode){
+    alert("You cannot use your own code!");
+    return;
+  }
+
+  db.collection("users")
+  .where("referralCode","==",code)
+  .get()
+  .then(snapshot=>{
+
+    if(snapshot.empty){
+      alert("Invalid Referral Code");
+      return;
+    }
+
+    let refUserId = snapshot.docs[0].id;
+
+    db.collection("users").doc(refUserId).update({
+      balance: firebase.firestore.FieldValue.increment(10)
+    });
+
+    updateBalance(10);
+
+    db.collection("users").doc(userId).update({
+      referredBy:code
+    });
+
+    referredBy = code;
+
+    alert("Referral Bonus ₹10 Added!");
+  });
+}
+
+function withdraw(){
+  let upi = document.getElementById("upi").value;
+  if(balance < 100){
+    alert("Minimum ₹100 Required");
+    return;
+  }
+  db.collection("withdrawRequests").add({
+    user:userId,
+    upi:upi,
+    amount:balance,
+    status:"pending",
+    date:new Date()
+  });
+  db.collection("users").doc(userId).update({balance:0});
+  balance=0;
+  updateUI();
+  alert("Withdraw Request Sent!");
+}
+</script>
+
+</body>
+</html>

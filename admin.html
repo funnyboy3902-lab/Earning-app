@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Admin Panel</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<h2>💼 Admin Panel - Withdraw Requests</h2>
+<div id="list"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBf_uZ15yvWKF9XJD_ducoSzbqe5RrWM4M",
+  authDomain: "kbc-1-25bba.firebaseapp.com",
+  projectId: "kbc-1-25bba",
+  storageBucket: "kbc-1-25bba.firebasestorage.app",
+  messagingSenderId: "667432120684",
+  appId: "1:667432120684:web:91b777afa38ce1de694349"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+db.collection("withdrawRequests")
+.where("status","==","pending")
+.onSnapshot(snapshot=>{
+  let html="";
+  snapshot.forEach(doc=>{
+    let data=doc.data();
+    html+=`
+      <div style="border:1px solid #ccc;padding:10px;margin:10px;">
+        <p>User: ${data.user}</p>
+        <p>UPI: ${data.upi}</p>
+        <p>Amount: ₹${data.amount}</p>
+        <button onclick="approve('${doc.id}')">Approve</button>
+      </div>
+    `;
+  });
+  document.getElementById("list").innerHTML=html;
+});
+
+function approve(id){
+  db.collection("withdrawRequests").doc(id)
+  .update({status:"approved"});
+  alert("Approved!");
+}
+</script>
+
+</body>
+</html>
